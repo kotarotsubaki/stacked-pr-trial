@@ -1,0 +1,37 @@
+name: gate-impl
+on:
+  workflow_call:
+permissions: {}
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - name: payload and decision (PR code is never checked out)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const p = context.payload.pull_request;
+            core.info('GATE ' + JSON.stringify({
+              action: context.payload.action,
+              sender: context.payload.sender && context.payload.sender.login,
+              number: p.number,
+              base: { ref: p.base.ref, sha: p.base.sha },
+              head: { ref: p.head.ref, sha: p.head.sha },
+              stack: p.stack ?? null,
+              labels: p.labels.map(l => l.name),
+            }));
+            const label = 'owner-approved';
+            const { owner, repo } = context.repo;
+            const has = p.labels.some(l => l.name === label);
+            if (context.payload.action === 'synchronize' && has) {
+              await github.rest.issues.removeLabel({ owner, repo, issue_number: p.number, name: label });
+              core.notice('synchronize: removed ' + label);
+              core.setFailed('label removed on synchronize; re-apply');
+              return;
+            }
+            if (!has) { core.setFailed('no ' + label); return; }
+            core.notice('approved');

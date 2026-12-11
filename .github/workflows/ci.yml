@@ -1,0 +1,21 @@
+name: ci
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: log payload
+        env:
+          PR_JSON: ${{ toJSON(github.event.pull_request) }}
+          EVT: ${{ github.event.action }}
+        run: |
+          echo "action=$EVT"
+          echo "$PR_JSON" | jq '{number, base:{ref:.base.ref,sha:.base.sha}, head:{ref:.head.ref,sha:.head.sha}, stack}'
+          git log --oneline -3
+      - name: fail when marker file exists
+        run: test ! -e FAIL
